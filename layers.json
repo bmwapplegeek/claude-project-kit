@@ -1,5 +1,5 @@
 {
-  "_comment": "The installer's table of layers. lib: paths under lib/ copied to .claude/kit/lib/. files: kit path -> repo path, created if absent, never overwritten once the repo has changed them. claudeMd: section added to the CLAUDE.md block. To add a CI stack: put its workflow in addons/ci/<stack>/ci.yml, add a 'ci-<stack>' entry here like ci-node, and (optionally) a detect rule.",
+  "_comment": "The installer's table of layers. lib: paths under lib/ copied to .claude/kit/lib/. files: kit path -> repo path, created if absent, never overwritten once the repo has changed them. claudeMd: section added to the CLAUDE.md block. hooks: extra .claude/settings.json entries ({event, run, timeout}; run is an event name of lib/hooks/run.sh). gitignore: lines added to the kit's .gitignore block. optIn: true marks a layer that no preset may include (a test enforces it). To add a CI stack: put its workflow in addons/ci/<stack>/ci.yml, add a 'ci-<stack>' entry here like ci-node, and (optionally) a detect rule.",
   "layers": {
     "core": {
       "description": "Guardrail hooks (no sweep-staging, no merge+delete), review skills with their weekly update check, pre-commit secret scan, kit update reminder.",
@@ -30,6 +30,19 @@
       "description": "Phoenix Studio: pre-deploy check script and a hook that blocks the Studio deploy call until it has passed for the current commit.",
       "lib": ["phoenix/predeploy-lib.mjs", "phoenix/predeploy-check.mjs", "bash-guard/rules/phoenix"],
       "claudeMd": "templates/claude-md/phoenix.md"
+    },
+    "time-tracking": {
+      "description": "OPT-IN, in no preset: logs the agent's session time as one billable time entry per finished day (hours script, session hooks, CLAUDE.md rules, example settings). See TIME-TRACKING.md.",
+      "optIn": true,
+      "lib": ["time-tracking/agent-hours.mjs", "time-tracking/agent-hours.sh"],
+      "files": { "templates/time-tracking/agent-hours.example.json": ".claude/agent-hours.example.json" },
+      "hooks": [
+        { "event": "SessionStart", "run": "time-start", "timeout": 120 },
+        { "event": "Stop", "run": "time-snapshot", "timeout": 10 },
+        { "event": "SessionEnd", "run": "time-snapshot-force", "timeout": 10 }
+      ],
+      "gitignore": [".billing/"],
+      "claudeMd": "templates/claude-md/time-tracking.md"
     },
     "ci-node": {
       "description": "GitHub Actions CI for Node/TypeScript: typecheck, lint, test (when package.json defines them) and a secret scan on every PR.",

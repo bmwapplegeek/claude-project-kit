@@ -7,7 +7,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KIT, git, makeRepo, tmp } from './helpers.mjs';
 import { compareSemver, parseTags, runHook as updateHook, updateMessage } from '../lib/update-check.mjs';
-import { localDrift, readLock, runHook as skillsHook } from '../lib/review-skills-check.mjs';
+import { fetchSkill, localDrift, readLock, runHook as skillsHook } from '../lib/review-skills-check.mjs';
 import { judgeStamp, mentionsPrerequisite } from '../lib/phoenix/predeploy-lib.mjs';
 
 const DAY = 864e5;
@@ -49,9 +49,12 @@ test('update check: the repo message clones the tag and re-runs the installer', 
 test('review skills: the vendored copies match their lock', () => {
   const dir = join(KIT, 'skills');
   const lock = readLock(dir);
-  assert.deepEqual(lock.skills.map((s) => s.name), ['code-review', 'differential-review']);
+  assert.deepEqual(lock.skills.map((s) => s.name),
+    ['code-review', 'differential-review', 'ponytail', 'systematic-debugging', 'verification-before-completion']);
   for (const s of lock.skills) assert.deepEqual(localDrift(s, dir), [], s.name);
-  assert.deepEqual(lock.skills.map((s) => s.licence), ['Apache-2.0', 'CC-BY-SA-4.0']);
+  assert.deepEqual(lock.skills.map((s) => s.licence), ['Apache-2.0', 'CC-BY-SA-4.0', 'MIT', 'MIT', 'MIT']);
+  // instructions only: every vendored file is text the agent reads, never code it runs
+  for (const s of lock.skills) for (const f of Object.keys(s.files)) assert.match(f, /(\.md|\.json|\/LICENSE)$/, `${s.name}: ${f}`);
 });
 
 test('review skills: edits and extra files show as drift; an unsafe lock path is refused', () => {
@@ -68,6 +71,28 @@ test('review skills: edits and extra files show as drift; an unsafe lock path is
   assert.throws(() => readLock(dir), /unsafe path/);
 });
 
+test('review skills: --fetch reads the version from versionUpstreamPath without vendoring it (fake GitHub)', async () => {
+  const dir = tmp('kit-skills-');
+  const latest = 'b'.repeat(40);
+  writeFileSync(join(dir, 'review-skills.lock.json'), JSON.stringify({ skills: [{
+    name: 'demo', repo: 'https://github.com/a/b', path: 'skills/demo', commit: 'a'.repeat(40), licence: 'MIT',
+    licenceFile: 'upstream/LICENSE', licenceUpstreamPath: 'LICENSE', versionUpstreamPath: '.claude-plugin/plugin.json',
+    upstreamVersion: '0.0.1', files: {},
+  }] }));
+  const raw = { 'skills/demo/SKILL.md': '# demo\n', LICENSE: 'MIT\n', '.claude-plugin/plugin.json': '{"version":"9.9.9","hooks":["x"]}' };
+  const fetchImpl = async (url) => {
+    if (url.includes('/commits?')) return { ok: true, json: async () => [{ sha: latest, commit: { committer: { date: '2026-01-01T00:00:00Z' } } }] };
+    if (url.includes('/git/trees/')) return { ok: true, json: async () => ({ tree: Object.keys(raw).map((path) => ({ type: 'blob', mode: '100644', path })) }) };
+    const p = Object.keys(raw).find((k) => url.endsWith(`/${latest}/${k}`));
+    return { ok: true, arrayBuffer: async () => Buffer.from(raw[p]) };
+  };
+  await fetchSkill('demo', { skillsDir: dir, fetchImpl });
+  const entry = readLock(dir).skills[0];
+  assert.equal(entry.upstreamVersion, '9.9.9');
+  assert.deepEqual(Object.keys(entry.files).sort(), ['upstream/LICENSE', 'upstream/SKILL.md']);
+  assert.ok(!existsSync(join(dir, 'demo/upstream/.claude-plugin')), 'the manifest is read, never written');
+});
+
 test('review skills: an upstream change produces a note with a compare link (fake GitHub)', async () => {
   const dir = join(KIT, 'skills');
   const pinned = readLock(dir).skills;
@@ -75,14 +100,15 @@ test('review skills: an upstream change produces a note with a compare link (fak
   const fetchImpl = async (url) => {
     const u = new URL(url);
     const pin = pinned.find((s) => u.searchParams.get('sha') === s.commit);
-    const sha = pin ? pin.commit : u.searchParams.get('path') === pinned[0].path ? newer : pinned[1].commit;
+    const p = u.searchParams.get('path');
+    const sha = pin ? pin.commit : p === pinned[0].path ? newer : pinned.find((s) => s.path === p).commit;
     return { ok: true, json: async () => [{ sha, commit: { committer: { date: '2026-01-01T00:00:00Z' } } }] };
   };
   const stateFile = join(tmp('kit-state-'), 'review-skills.json');
   const msg = await skillsHook({ skillsDir: dir, stateFile, fetchImpl, mode: 'repo', now: Date.now() });
   assert.match(msg, /REVIEW SKILLS CHECK/);
   assert.match(msg, new RegExp(`code-review: pinned ${pinned[0].commit.slice(0, 7)}, latest fffffff\\. Compare: https://github\\.com/anthropics/claude-plugins-official/compare/${pinned[0].commit}\\.\\.\\.${newer}`));
-  assert.doesNotMatch(msg, /differential-review: pinned/);
+  assert.equal(msg.match(/: pinned /g).length, 1, 'only the changed skill is named');
   assert.match(msg, /Do not update silently/);
   // offline: silent, and the next session tries again
   const off = join(tmp('kit-state-'), 'review-skills.json');

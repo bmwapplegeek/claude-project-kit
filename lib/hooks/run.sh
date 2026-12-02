@@ -2,7 +2,8 @@
 # The ONE entry point for every project-kit Claude Code hook, in both installs:
 #   repo:   bash "$CLAUDE_PROJECT_DIR/.claude/kit/lib/hooks/run.sh" <event>
 #   plugin: bash "${CLAUDE_PLUGIN_ROOT}/lib/hooks/run.sh" <event> "${CLAUDE_PLUGIN_DATA}"
-# Events: pre-bash (PreToolUse, matcher Bash) | session-start | githooks (repo only).
+# Events: pre-bash (PreToolUse, matcher Bash) | session-start | githooks (repo only)
+#         | time-start, time-snapshot, time-snapshot-force (repo only; the opt-in time-tracking layer).
 #
 # NO DOUBLE FIRING: when this copy is the plugin and the session's repo has the kit installed
 # (.claude/kit/installed.json at the project dir or at its git top level), the plugin steps aside and exits 0:
@@ -48,5 +49,13 @@ case "$EVENT" in
     exit "$rc" ;;
   session-start) cat >/dev/null 2>&1; node "$LIB/session-start.mjs" || log_error "session-start exited $?"; exit 0 ;;
   githooks)      cat >/dev/null 2>&1; [ "$MODE" = repo ] && { node "$LIB/session-start.mjs" githooks || log_error "githooks exited $?"; }; exit 0 ;;
+  # time-tracking layer (opt-in, repo installs only): the script no-ops without .claude/agent-hours.json and never blocks.
+  time-start|time-snapshot|time-snapshot-force)
+    [ "$MODE" = repo ] && [ -f "$LIB/time-tracking/agent-hours.sh" ] || { cat >/dev/null 2>&1; exit 0; }
+    case "$EVENT" in
+      time-start) set -- start ;; time-snapshot) set -- snapshot ;; *) set -- snapshot --force ;;
+    esac
+    bash "$LIB/time-tracking/agent-hours.sh" "$@" || log_error "time-tracking $* exited $?"
+    exit 0 ;;
   *)             cat >/dev/null 2>&1; log_error "unknown event '$EVENT'"; exit 0 ;;
 esac

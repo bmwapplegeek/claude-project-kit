@@ -25,7 +25,7 @@ Tell the repo's agent: **"Install the project kit from https://github.com/bmwapp
 [INSTALL.md](INSTALL.md) is the step-by-step an agent follows. By hand:
 
 ```bash
-git clone --depth 1 --branch v1.1.1 https://github.com/bmwapplegeek/claude-project-kit.git /tmp/project-kit
+git clone --depth 1 --branch v1.2.0 https://github.com/bmwapplegeek/claude-project-kit.git /tmp/project-kit
 node /tmp/project-kit/install.mjs --target /path/to/repo --preset basic      # or --preset phoenix, or --with core,jobs,ci-node
 ```
 
@@ -43,11 +43,11 @@ Options: `--dry-run`, `--no-download` (skip fetching the scanner), `--force`, `-
 ### Install the plugin (once per machine)
 
 ```bash
-claude plugin marketplace add bmwapplegeek/claude-project-kit@v1.1.1
+claude plugin marketplace add bmwapplegeek/claude-project-kit@v1.2.0
 claude plugin install guardrails@project-kit
 ```
 
-or in a session: `/plugin marketplace add bmwapplegeek/claude-project-kit@v1.1.1`, then
+or in a session: `/plugin marketplace add bmwapplegeek/claude-project-kit@v1.2.0`, then
 `/plugin install guardrails@project-kit`. The terminal, the desktop app and the VS Code and JetBrains extensions
 read the same `~/.claude` settings, so one install covers all of them on that machine. Leave the marketplace's
 auto-update off (the default for third-party marketplaces): updates are meant to be read before they are taken.
@@ -60,10 +60,11 @@ hooks do nothing and log that they skipped.
 
 | Layer | What it adds | Preset |
 |---|---|---|
-| `core` (always) | Bash guard rules `no-sweep-staging` and `no-merge-and-delete`; review skills `code-review` and `differential-review` with a weekly upstream check; pre-commit secret scan (pinned gitleaks); weekly kit update check | `basic`, `phoenix` |
+| `core` (always) | Bash guard rules `no-sweep-staging` and `no-merge-and-delete`; review skills `code-review` and `differential-review` and workflow skills `ponytail`, `systematic-debugging` and `verification-before-completion`, with a weekly upstream check; pre-commit secret scan (pinned gitleaks); weekly kit update check | `basic`, `phoenix` |
 | `jobs` | One git worktree per agent job (`node .claude/kit/lib/jobs/job.mjs start <type>/<slug>`); rule `main-dir-stays-on-main`; a pre-commit check; a session-start STOP note when the main checkout holds someone else's work | `phoenix` |
 | `phoenix` | Pre-deploy checklist (`node .claude/kit/lib/phoenix/predeploy-check.mjs`) and rule `deploy-needs-predeploy-stamp` for the Phoenix Studio deploy endpoint | `phoenix` |
 | `ci-node` | `.github/workflows/project-kit-ci-node.yml`: `npm ci`, typecheck / lint / test when defined, gitleaks over the PR's commits, one `CI passed` check | `phoenix` (via `ci-auto`, when `package.json` exists) |
+| `time-tracking` | **Opt-in.** Agent session time as one billable time entry per finished day: hours script, session hooks, CLAUDE.md rules, example settings. Needs the time-tracking CRM connector in the workspace. Only run inside Phoenix Studio so far | none: ask for it with `--with` (see [TIME-TRACKING.md](TIME-TRACKING.md)) |
 
 Each layer also adds its rules to the CLAUDE.md block, so agents know why something was blocked.
 `ci-auto` in a preset picks the first `ci-*` layer whose `detect` file exists in the repo.
@@ -152,6 +153,8 @@ Throttles, stamps and error logs live in `.claude/kit/state/` in a repo install 
 | `skills/code-review/upstream/**` (Anthropic's `code-review` plugin, verbatim) | Apache-2.0, see `skills/code-review/upstream/LICENSE` |
 | `skills/differential-review/upstream/**` (Trail of Bits' `differential-review`, verbatim) | CC BY-SA 4.0, see `skills/differential-review/upstream/LICENSE` |
 | `skills/differential-review/SKILL.md` (the kit's wrapper, which adapts those instructions) | CC BY-SA 4.0 |
+| `skills/ponytail/upstream/**` (Dietrich Gebert's `ponytail`, verbatim) | MIT, see `skills/ponytail/upstream/LICENSE` |
+| `skills/systematic-debugging/upstream/**`, `skills/verification-before-completion/upstream/**` (Jesse Vincent's Superpowers skills, verbatim) | MIT, see each `upstream/LICENSE` |
 
 **Credit and changes.**
 
@@ -168,7 +171,15 @@ Throttles, stamps and error logs live in `.claude/kit/state/` in a repo install 
   (`assets/trail-of-bits-mark.svg`, `agents/openai.yaml`). `skills/differential-review/SKILL.md` is an
   **adaptation**: a short entry point that sends the agent to the upstream instructions and adds a web-app
   attacker model (auth, roles, sessions, OAuth, connectors). It is shared under the same CC BY-SA 4.0 licence.
-  Both are provided as is, without warranties, as their licences state.
+- **`ponytail`** by Dietrich Gebert, from https://github.com/DietrichGebert/ponytail (`skills/`, commit
+  `ca88b4f377fd94f780ac9035808dc4dc54e7a9cf`), MIT. Copied **unmodified** with the repo-root `LICENSE`; not included:
+  `skills/ponytail-help/SKILL.md` and everything outside `skills/` (hooks, status band, installers).
+- **`systematic-debugging`** and **`verification-before-completion`** by Jesse Vincent, from
+  https://github.com/obra/superpowers (`skills/systematic-debugging`, commit `22f0b463e7a5e579904dd6211a520321035526f7`;
+  `skills/verification-before-completion`, commit `3be5aad3dd2400ef23b15680969f4bcd3b6d7b8b`), MIT. Copied
+  **unmodified** with the repo-root `LICENSE`; not included: `find-polluter.sh`, `condition-based-waiting-example.ts`.
+  The wrappers of the MIT skills are the kit's own (MIT).
+  All are provided as is, without warranties, as their licences state.
 
 Each vendored file is pinned by upstream commit and sha256 in `skills/review-skills.lock.json`; the kit's tests
 fail if a vendored file differs from its pin.

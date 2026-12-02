@@ -3,6 +3,41 @@
 Every release is a `vX.Y.Z` tag. Read the entry and the diff between the two tags before updating a repo or the
 plugin: these files are instructions and hooks that agents run.
 
+## 1.3.0
+
+Three workflow skills join the two review skills, vendored and pinned the same way (verbatim `upstream/`, sha256 per
+file in `skills/review-skills.lock.json`, the same weekly upstream check). **Instructions only:** no upstream hook,
+script, workflow, status line or installer is included. Each wrapper says the repo's own CLAUDE.md wins where it differs.
+
+- **`ponytail`** (DietrichGebert/ponytail, MIT): write the smallest complete change; level `full`. The core skill and
+  the `review`/`audit`/`debt`/`gain` reports; not `ponytail-help` (auto-update and `npm install -g` instructions) and
+  nothing outside `skills/` (lifecycle hooks, status band with its cost ledger and optional webhook).
+- **`systematic-debugging`** and **`verification-before-completion`** (obra/superpowers, MIT): only these two skill
+  folders, not the Superpowers plugin or its session-start hook; `find-polluter.sh` and a `.ts` example left out.
+- **Not added: `insecure-defaults`** (trailofbits/skills). Three of its reference files are named after gitleaks
+  keywords (`*-credentials`, `*-secrets`, `*-access`), and the kit keeps every installed path keyword-free so a repo
+  with its own `.gitleaks.toml` can commit an install (`installed.json` pairs each path with a sha256).
+- **Checker:** a lock entry may name `versionUpstreamPath`, a repo-relative manifest read for its version only and
+  never written. Messages say "vendored skills" instead of "review skills".
+
+## 1.2.0
+
+New opt-in layer `time-tracking`. **Nothing changes for a repo that does not ask for it:** no preset includes it,
+an update keeps the installed layers, and the CLAUDE.md block, `.gitignore` block and `.claude/settings.json` hooks
+come out byte-identical for the layers a repo already has.
+
+- **Layer `time-tracking`** (install with `--with`, naming every layer the repo keeps; see TIME-TRACKING.md):
+  an hours script and a session hook that save each day's agent hours and, at session start, hand the agent every
+  finished day not yet logged; a CLAUDE.md section with the rules; `.claude/agent-hours.example.json` with
+  placeholders (the repo's own `.claude/agent-hours.json` is never written by the installer). The agent, not the
+  hook, makes the time entry, so the CRM connector must be connected in that workspace.
+- **No-op and fail-open:** without `.claude/agent-hours.json` the hooks do nothing; no `node`, no logs, no network,
+  an unreadable folder or a broken settings file each end in a silent exit and a line in `.billing/hook-errors.log`.
+  An unedited example (project id 0) is refused by the script. Only run inside Phoenix Studio so far.
+- **Installer:** layers can declare `hooks` (extra `.claude/settings.json` entries), `gitignore` lines and `optIn`.
+  `run.sh` gains the repo-only events `time-start`, `time-snapshot`, `time-snapshot-force`. The plugin install
+  never wires them.
+
 ## 1.1.1
 
 Session note: never report an unreadable git state as uncommitted work. (A real session was told the main

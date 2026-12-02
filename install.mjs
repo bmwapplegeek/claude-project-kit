@@ -8,6 +8,7 @@
 //
 // Non-interactive and idempotent: re-running with the same layers changes nothing. Re-running with no
 // --preset/--with keeps the layers already installed (this is also how an update is applied). Fresh default: basic.
+// OPT-IN layers (time-tracking) are in no preset: a repo gets one only through --with, naming every layer it keeps.
 //
 // MERGE, NEVER CLOBBER
 //   - Files the kit owns are tracked by sha256 in .claude/kit/installed.json. A file the repo changed after
@@ -121,20 +122,29 @@ export function plannedFiles(layers) {
 const hookCmd = (event) => `test ! -f "$CLAUDE_PROJECT_DIR/${HOOK_CMD}" || bash "$CLAUDE_PROJECT_DIR/${HOOK_CMD}" ${event}`;
 const isOurs = (g) => Array.isArray(g?.hooks) && g.hooks.some((h) => typeof h?.command === 'string' && h.command.includes(HOOK_CMD));
 
-export function desiredHooks() {
-  return {
+/** The hook entries for these layers: the core ones always, plus each layer's own `hooks` from layers.json
+ *  (opt-in layers such as time-tracking). With no extra layer the result is the same as before layers had hooks. */
+export function desiredHooks(layers = []) {
+  const want = {
     SessionStart: [
       { hooks: [{ type: 'command', command: hookCmd('session-start'), timeout: 20 }] },
       { hooks: [{ type: 'command', command: hookCmd('githooks'), timeout: 120 }] },
     ],
     PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: hookCmd('pre-bash'), timeout: 5 }] }],
   };
+  const reg = registry();
+  for (const l of layers) {
+    for (const h of reg.layers[l]?.hooks || []) {
+      (want[h.event] ||= []).push({ hooks: [{ type: 'command', command: hookCmd(h.run), timeout: h.timeout }] });
+    }
+  }
+  return want;
 }
 
-export function mergeSettings(settings, remove = false) {
+export function mergeSettings(settings, remove = false, layers = []) {
   const s = settings && typeof settings === 'object' && !Array.isArray(settings) ? structuredClone(settings) : {};
   if (s.hooks !== undefined && (typeof s.hooks !== 'object' || Array.isArray(s.hooks))) fail('.claude/settings.json "hooks" is not an object; fix it by hand first');
-  const want = remove ? {} : desiredHooks();
+  const want = remove ? {} : desiredHooks(layers);
   s.hooks = s.hooks || {};
   for (const event of new Set([...Object.keys(s.hooks), ...Object.keys(want)])) {
     const arr = s.hooks[event];
@@ -232,7 +242,7 @@ export function install(opts) {
   if (settingsText !== null) {
     try { settings = JSON.parse(settingsText); } catch { fail(`${settingsRel} is not valid JSON; fix it first (the kit never overwrites it)`); }
   }
-  const nextSettings = mergeSettings(settings);
+  const nextSettings = mergeSettings(settings, false, layers);
 
   // 1. owned files
   const planned = plannedFiles(layers);
@@ -267,7 +277,8 @@ export function install(opts) {
   if (JSON.stringify(nextSettings) !== JSON.stringify(settings) || settingsText === null) {
     if (settingsText === null) created.add(settingsRel);
     w.write(settingsRel, `${JSON.stringify(nextSettings, null, 2)}\n`);
-    report.merged.push(`${settingsRel} (kit hooks: SessionStart x2, PreToolUse Bash)`);
+    const extra = layers.flatMap((l) => registry().layers[l].hooks || []).map((h) => h.event);
+    report.merged.push(`${settingsRel} (kit hooks: SessionStart x2, PreToolUse Bash${extra.length ? `, plus ${extra.join(', ')} for the layers` : ''})`);
   }
 
   // 4. CLAUDE.md block
@@ -278,7 +289,8 @@ export function install(opts) {
 
   // 5. .gitignore block
   const giOld = readText(path.join(root, '.gitignore'));
-  const giNew = upsertMarked(giOld || '', GI_START, GI_END, '# local state and the downloaded scanner of the project kit\n.claude/kit/state/\n.claude/kit/bin/');
+  const giLines = ['.claude/kit/state/', '.claude/kit/bin/', ...layers.flatMap((l) => registry().layers[l].gitignore || [])];
+  const giNew = upsertMarked(giOld || '', GI_START, GI_END, `# local state and the downloaded scanner of the project kit\n${giLines.join('\n')}`);
   if (giNew !== giOld) { if (giOld === null) created.add('.gitignore'); w.write('.gitignore', giNew); report.merged.push('.gitignore (project-kit block)'); }
 
   // 6. pre-commit block

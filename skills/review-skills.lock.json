@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Verbatim copies of upstream review skills. Paths in 'files' are relative to the skill's own folder (<skills dir>/<name>/) and 'path' is relative to the upstream repo root. Change only through a reviewed PR; never edit upstream/ by hand. Check for upstream changes with `node .claude/kit/lib/review-skills-check.mjs --check` (in the kit source: `node lib/review-skills-check.mjs --check --skills-dir skills`); update one skill with `--fetch <name>` on a branch and read the diff.",
+  "note": "Verbatim copies of upstream skills: the review skills and the workflow skills (ponytail, systematic-debugging, verification-before-completion). Instructions only: no upstream hook, script, workflow or installer is vendored. Paths in 'files' are relative to the skill's own folder (<skills dir>/<name>/) and 'path' is relative to the upstream repo root; 'versionUpstreamPath' is a repo-relative manifest read for its version only, never vendored. Change only through a reviewed PR; never edit upstream/ by hand. Check for upstream changes with `node .claude/kit/lib/review-skills-check.mjs --check` (in the kit source: `node lib/review-skills-check.mjs --check --skills-dir skills`); update one skill with `--fetch <name>` on a branch and read the diff.",
   "skills": [
     {
       "name": "code-review",
@@ -41,6 +41,65 @@
         "upstream/skills/differential-review/patterns.md": "52abb18abbc73502a3d3b2f36a7a035adc1db40fd812d1d5424cf065036a06e9",
         "upstream/skills/differential-review/reporting.md": "0016876dc6f158e926448bff1b6f634796757c7afe09dff177cfe30250724fc4"
       }
+    },
+    {
+      "name": "ponytail",
+      "repo": "https://github.com/DietrichGebert/ponytail",
+      "path": "skills",
+      "commit": "ca88b4f377fd94f780ac9035808dc4dc54e7a9cf",
+      "licence": "MIT",
+      "licenceFile": "upstream/LICENSE",
+      "licenceUpstreamPath": "LICENSE",
+      "licenceNote": "LICENSE is the repo-root file of DietrichGebert/ponytail; copied to upstream/LICENSE.",
+      "versionUpstreamPath": ".claude-plugin/plugin.json",
+      "upstreamVersion": "5.3.1",
+      "fetchedAt": "2026-12-02",
+      "files": {
+        "upstream/LICENSE": "fb1bc6909ac3ef82d5c22106e32ef682b0cff66788fa915fb9b53b15c9d2f3ab",
+        "upstream/plugin.json": "b1db7be1404a84ebf992a2fb7a5a9296adb17b0fc63a14856e2028f0d1d16051",
+        "upstream/ponytail-audit/SKILL.md": "2b3223a02c386d1263e1b08343cb8eb3a53e444cdafb1d79e26c8ec2a8fcad28",
+        "upstream/ponytail-debt/SKILL.md": "b5ec2762f6ba8c4af9ea7173aa6c9f91b88655a25e43f9de0264f6ce8722b25f",
+        "upstream/ponytail-gain/SKILL.md": "231034a896d6762e4b5c8468287083422c56b499119976ec9f76821f7d083090",
+        "upstream/ponytail-review/SKILL.md": "33fe4ebe22a460924e5d4a261e223df22e409cc94ab76182bee9fb91a3ef022e",
+        "upstream/ponytail/SKILL.md": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509"
+      }
+    },
+    {
+      "name": "systematic-debugging",
+      "repo": "https://github.com/obra/superpowers",
+      "path": "skills/systematic-debugging",
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "licence": "MIT",
+      "licenceFile": "upstream/LICENSE",
+      "licenceUpstreamPath": "LICENSE",
+      "licenceNote": "LICENSE is the repo-root file of obra/superpowers; copied to upstream/LICENSE.",
+      "versionUpstreamPath": ".claude-plugin/plugin.json",
+      "upstreamVersion": "7.0.2",
+      "fetchedAt": "2026-12-02",
+      "files": {
+        "upstream/LICENSE": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400",
+        "upstream/SKILL.md": "51c6435d98c83c42c96ba7c35725a0b2c376cd487fb1a4e6bd0ddbe7e33ef202",
+        "upstream/condition-based-waiting.md": "e89fec8400d6cd50f43407cec9fab50976ba4d55d0ec2eb51c0bd68036b54c26",
+        "upstream/defense-in-depth.md": "1e175fb86fc357e58c6aebf5441e481e1b7868b4380c0456b63a17eefbd18ba7",
+        "upstream/root-cause-tracing.md": "75b933b6a8c40bdb2031b10f21654395b56ec6ab6bc7b018c18d3fe57aeb7fb8"
+      }
+    },
+    {
+      "name": "verification-before-completion",
+      "repo": "https://github.com/obra/superpowers",
+      "path": "skills/verification-before-completion",
+      "commit": "3be5aad3dd2400ef23b15680969f4bcd3b6d7b8b",
+      "licence": "MIT",
+      "licenceFile": "upstream/LICENSE",
+      "licenceUpstreamPath": "LICENSE",
+      "licenceNote": "LICENSE is the repo-root file of obra/superpowers; copied to upstream/LICENSE.",
+      "versionUpstreamPath": ".claude-plugin/plugin.json",
+      "upstreamVersion": "6.1.1",
+      "fetchedAt": "2026-12-02",
+      "files": {
+        "upstream/LICENSE": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400",
+        "upstream/SKILL.md": "2befe7fc55bcadaa3d97dd9e8efeb633d2561c0ebe74c5a8b17c4d9e7e4520b3"
+      }
     }
   ],
   "notVendored": {
@@ -48,6 +107,18 @@
       "skills/differential-review/assets/trail-of-bits-mark.svg",
       "skills/differential-review/agents/openai.yaml"
     ],
-    "reason": "branding icon and Codex UI metadata, not instructions"
+    "ponytail": [
+      "ponytail-help/SKILL.md"
+    ],
+    "systematic-debugging": [
+      "find-polluter.sh",
+      "condition-based-waiting-example.ts"
+    ],
+    "reasons": {
+      "differential-review": "branding icon and Codex UI metadata, not instructions",
+      "ponytail": "ponytail-help is a help card that tells the agent to enable plugin auto-update and run `npm install -g`, and documents the status band and config files, none of which are installed. Everything outside skills/ (the Node lifecycle hooks in hooks/, the status band with its per-turn cost ledger in ~/.config/ponytail and optional webhook, the plugin manifests, installers, benchmarks) is outside 'path' and never vendored.",
+      "systematic-debugging": "a shell script (runs test files one by one) and a TypeScript example: code, not instructions. Only this skill folder is taken from Superpowers: not its plugin, session-start hook or other skills.",
+      "verification-before-completion": "nothing left out of the folder. Only this skill folder is taken from Superpowers: not its plugin, session-start hook or other skills."
+    }
   }
 }
